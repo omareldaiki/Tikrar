@@ -2,7 +2,7 @@
    - The app page itself: network first, so updates show up; the saved copy is used with no internet.
    - Firebase code and fonts: saved the first time, then used from the phone.
    - Recordings (your own and Al-Husary): played from the phone once downloaded. */
-const SHELL = 'tikrar-shell-v1';
+const SHELL = 'tikrar-shell-v2';
 const LIBS = 'tikrar-libs-v1';
 const AUDIO = 'tikrar-audio'; // never renamed, so downloaded recordings survive app updates
 const SHELL_FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
@@ -18,8 +18,9 @@ self.addEventListener('activate', e => {
 });
 
 function isAudio(url) {
-  return url.hostname === 'firebasestorage.googleapis.com' || url.hostname === 'everyayah.com' ||
-    /\.(mp3|m4a|wav|ogg|webm|aac)$/i.test(url.pathname);
+  // Only the audio file itself. Firebase link lookups (no alt=media) carry the sign-in and must go straight through.
+  if (url.hostname === 'firebasestorage.googleapis.com') return url.searchParams.get('alt') === 'media';
+  return url.hostname === 'everyayah.com' || /\.(mp3|m4a|wav|ogg|webm|aac)$/i.test(url.pathname);
 }
 
 self.addEventListener('fetch', e => {
