@@ -1597,7 +1597,13 @@ async function downloadAll(){if(dlBusy)return;
   await Promise.all([worker(),worker(),worker(),worker()]);
   dlBusy=false;dlBtn.disabled=false;
   const note=$('#dlNote');
-  if(failed){note.hidden=false;note.textContent=failed+' of '+total+" recordings didn't download. "+Object.entries(why).map(([k,n])=>n+' × '+k).join(' · ');}
+  if(failed){note.hidden=false;note.innerHTML='';
+    const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px';
+    const msg=document.createElement('span');msg.style.flex='1';msg.textContent=failed+' of '+total+" recordings didn't download.";
+    const x=document.createElement('button');x.type='button';x.className='btn small';x.textContent='✕';x.setAttribute('aria-label','Close');onTap(x,()=>{note.hidden=true;});
+    row.append(msg,x);const det=document.createElement('details');const sum=document.createElement('summary');sum.textContent='Details';sum.style.cursor='pointer';
+    const pre=document.createElement('div');pre.style.cssText='font-size:.8rem;margin-top:6px';pre.textContent=Object.entries(why).map(([k,n])=>n+' × '+k).join('\n');pre.style.whiteSpace='pre-line';
+    det.append(sum,pre);note.append(row,det);}
   else{note.hidden=true;try{localStorage.setItem('tikrar-offline','1')}catch(e){}}
   dlLabel();if(failed)toast("Some recordings didn't download. Details are at the top.");
   if(installEvt){dlBtn.textContent='Install app';if(!failed)toast('Saved. Tap Install app to put Tikrar on your home screen.');}
