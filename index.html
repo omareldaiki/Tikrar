@@ -652,11 +652,12 @@ function envInts(env){if(!env||!env.length)return null;let p=0;for(const x of en
 function trackToDoc(t){if(!t||!t.path)return null;return{path:t.path,duration:t.duration||0,env:t.envInts||(t.env?envInts(t.env):null),marks:t.marks||null,approx:!!t.approx,by:t.by||null,at:t.at||null,contentType:t.contentType||''};}
 function trackFromDoc(t){if(!t||!t.path)return null;return{...t,envInts:t.env||null,env:t.env?Float32Array.from(t.env,x=>x/255):null};}
 function verseToDoc(v){return{surah:v.surah||'',ayah:v.ayah??null,juz:v.juz||null,extMarks:v.extMarks||null,title:v.title||'',text:v.text||'',created:v.created||Date.now(),updated:Date.now(),
-  updatedBy:me?{uid:me.uid,name:me.displayName||me.email,email:me.email}:null,tracks:{word:trackToDoc(v.tracks.word),recite:trackToDoc(v.tracks.recite)}};}
-function verseFromDoc(id,d){return{id,surah:d.surah,ayah:d.ayah??null,juz:d.juz||null,extMarks:d.extMarks||null,title:d.title,text:d.text||'',created:d.created||0,tracks:{word:trackFromDoc(d.tracks&&d.tracks.word),recite:trackFromDoc(d.tracks&&d.tracks.recite)}};}
+  updatedBy:me?{uid:me.uid,name:me.displayName||me.email,email:me.email}:null,tracks:{...(v._raw||{}),word:trackToDoc(v.tracks.word),recite:trackToDoc(v.tracks.recite)}};} // keeps the Bosnian app's recordings (bsWord/bsRecite)
+function verseFromDoc(id,d){return{id,_raw:d.tracks||{},surah:d.surah,ayah:d.ayah??null,juz:d.juz||null,extMarks:d.extMarks||null,title:d.title,text:d.text||'',created:d.created||0,tracks:{word:trackFromDoc(d.tracks&&d.tracks.word),recite:trackFromDoc(d.tracks&&d.tracks.recite)}};}
 async function trackUrl(t){if(!t)throw 0;if(t.url)return t.url;if(!urlCache[t.path]){urlCache[t.path]=await FB.getDownloadURL(FB.ref(FB.st,t.path));saveUrls();}return urlCache[t.path];}
 async function putVerse(v){if(STUDENT||!FB)return;try{await FB.setDoc(vdoc(v.id),verseToDoc(v));}catch(e){toast("Couldn't save online: "+(e.code||'error'));throw e;}}
-async function delVerse(id){const v=verses.find(x=>x.id===id);await FB.deleteDoc(vdoc(id));
+async function delVerse(id){const v=verses.find(x=>x.id===id);const raw=(v&&v._raw)||{};
+  if(raw.bsWord||raw.bsRecite){await putVerse({...v,tracks:{word:null,recite:null}});}else await FB.deleteDoc(vdoc(id)); // the Bosnian app still uses this ayah
   if(v){for(const k of ['word','recite']){if(v.tracks[k])try{await FB.deleteObject(FB.ref(FB.st,v.tracks[k].path))}catch(e){}
       if(v.drafts&&v.drafts[k])try{await FB.deleteObject(FB.ref(FB.st,v.drafts[k].path))}catch(e){}}
     if(v.drafts)try{await FB.deleteDoc(FB.doc(FB.db,'drafts',id))}catch(e){}}}
@@ -719,7 +720,7 @@ function startData(){stopData();
   for(const key of ['istiadha','basmala'])unsubData.push(FB.onSnapshot(FB.doc(FB.db,'meta',key),d=>{const t=d.exists()?trackFromDoc(d.data().track):null;OP[key]=t?{id:key,text:OPENERS[key].text,tracks:{word:null,recite:t}}:null;renderOpeners();if(!$('#surahView').hidden)openerToggles();if(!$('#juzView').hidden)jOpeners();},()=>{}));
   unsubData.push(FB.onSnapshot(FB.doc(FB.db,'config','settings'),d=>{settings=Object.assign({kidRepeat:3},d.exists()?d.data():{});if(!$('#panelView').hidden&&pTab==='set')renderSettings();},()=>{}));
   if(role==='admin'||role==='recorder')unsubData.push(FB.onSnapshot(FB.collection(FB.db,'drafts'),snap=>{draftsMap={};
-    snap.forEach(d=>{const x=d.data();draftsMap[d.id]={word:trackFromDoc(x.word),recite:trackFromDoc(x.recite)};});attachDrafts();renderList();},()=>{}));
+    snap.forEach(d=>{if(d.id.startsWith('bs_'))return;const x=d.data();draftsMap[d.id]={word:trackFromDoc(x.word),recite:trackFromDoc(x.recite)};});attachDrafts();renderList();},()=>{}));
 }
 function lastCodeWorked(){try{return localStorage.getItem('tikrar-joined')==='1'}catch(e){return false}}
 async function joinWithCode(){const code=$('#gateCode').value.trim();if(!code){toast('Type the passcode.');return;}
