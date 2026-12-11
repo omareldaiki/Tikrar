@@ -236,6 +236,7 @@ details.panel[open]>summary::after{content:"▴"}
       <button class="btn small" id="dlBtn" type="button" hidden>Download</button>
       <button class="btn small" id="authBtn" type="button">Teacher sign in</button></div>
   </header>
+  <div class="banner" id="dlNote" hidden style="margin-top:10px;overflow-wrap:anywhere"></div>
 
   <!-- LIST -->
   <main id="listView">
@@ -1587,12 +1588,20 @@ async function downloadAll(){if(dlBusy)return;
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(e){}
   const cache=await caches.open(AUDIO_CACHE);
   const step=()=>{dlBtn.textContent='Downloading '+done+' / '+total;};step();
-  let i=0;async function worker(){while(i<jobs.length){const job=jobs[i++];try{await saveOne(cache,await job());}catch(e){failed++;}done++;step();}}
+  const why={};let i=0;
+  async function worker(){while(i<jobs.length){const job=jobs[i++];let url='';
+    try{url=await job();try{await saveOne(cache,url);}catch(e){await saveOne(cache,url);}}
+    catch(e){failed++;let h='link';try{h=new URL(url).hostname.replace('firebasestorage.googleapis.com','your recordings').replace('everyayah.com','Al-Husary');}catch(_){h='getting link';}
+      const k=h+': '+((e&&(e.code||e.name))||'error')+(e&&e.message?' ('+String(e.message).slice(0,80)+')':'');why[k]=(why[k]||0)+1;console.warn('Tikrar download',url,e);}
+    done++;step();}}
   await Promise.all([worker(),worker(),worker(),worker()]);
   dlBusy=false;dlBtn.disabled=false;
-  if(failed){dlLabel();toast(failed+(failed===1?' recording':' recordings')+" didn't download. Tap Download again to retry.");return;}
-  try{localStorage.setItem('tikrar-offline','1')}catch(e){}dlLabel();
-  if(installEvt){dlBtn.textContent='Install app';toast('Saved. Tap Install app to put Tikrar on your home screen.');}
+  const note=$('#dlNote');
+  if(failed){note.hidden=false;note.textContent=failed+' of '+total+" recordings didn't download. "+Object.entries(why).map(([k,n])=>n+' × '+k).join(' · ');}
+  else{note.hidden=true;try{localStorage.setItem('tikrar-offline','1')}catch(e){}}
+  dlLabel();if(failed)toast("Some recordings didn't download. Details are at the top.");
+  if(installEvt){dlBtn.textContent='Install app';if(!failed)toast('Saved. Tap Install app to put Tikrar on your home screen.');}
+  else if(failed){}
   else if(window.matchMedia('(display-mode: standalone)').matches)toast('Saved. Tikrar now works with no internet.');
   else if(/iphone|ipad/i.test(navigator.userAgent))toast('Saved. To add the app: tap Share, then "Add to Home Screen".');
   else toast('Saved. To add the app: open the Chrome menu ⋮, then "Add to Home screen".');}
