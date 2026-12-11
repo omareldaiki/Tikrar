@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#1F5C46">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Tikrar Online</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Reem+Kufi:wght@500;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <style>
@@ -229,6 +233,7 @@ details.panel[open]>summary::after{content:"▴"}
     <div class="brand"><span class="ar" lang="ar">تكرار</span><span class="en">Tikrar</span></div>
     <div class="acct"><span class="role" id="roleChip" hidden></span>
       <button class="btn small" id="teamBtn" type="button" hidden>Panel</button>
+      <button class="btn small" id="dlBtn" type="button" hidden>Download</button>
       <button class="btn small" id="authBtn" type="button">Teacher sign in</button></div>
   </header>
 
@@ -588,7 +593,7 @@ details.panel[open]>summary::after{content:"▴"}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInAnonymously,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import {getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {getStorage,ref,uploadBytes,getDownloadURL,deleteObject} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-storage.js";
 const app=initializeApp({
   apiKey:"AIzaSyCjuSVBvqZ7Q30d8ZEC4uWkT1K4-N_LLU8",
@@ -598,7 +603,8 @@ const app=initializeApp({
   messagingSenderId:"848034650258",
   appId:"1:848034650258:web:cd2060e7d39ef0da986e4b"
 });
-window.__fb={auth:getAuth(app),db:getFirestore(app),st:getStorage(app),GoogleAuthProvider,signInWithPopup,signInAnonymously,signOut,onAuthStateChanged,
+let db;try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}catch(e){db=getFirestore(app);} // keeps a copy on the phone so it opens with no internet
+window.__fb={auth:getAuth(app),db,st:getStorage(app),GoogleAuthProvider,signInWithPopup,signInAnonymously,signOut,onAuthStateChanged,
   collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,ref,uploadBytes,getDownloadURL,deleteObject};
 window.dispatchEvent(new Event('fb-ready'));
 </script>
@@ -636,6 +642,8 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTi
 
 /* ---------- cloud storage (Firebase) ---------- */
 let FB=null,me=null,role='guest';const urlCache={};
+try{Object.assign(urlCache,JSON.parse(localStorage.getItem('tikrar-urls')||'{}'))}catch(e){}
+function saveUrls(){try{localStorage.setItem('tikrar-urls',JSON.stringify(urlCache))}catch(e){}}
 const fbReady=new Promise(r=>{if(window.__fb)return r(window.__fb);window.addEventListener('fb-ready',()=>r(window.__fb),{once:true});setTimeout(()=>r(window.__fb||null),20000);});
 function storeWarn(msg){const n=$('#storeNote');n.hidden=false;n.textContent=msg||"Can't reach Tikrar online right now. Check your internet connection and reload.";}
 function vdoc(id){return FB.doc(FB.db,'verses',id);}
@@ -645,7 +653,7 @@ function trackFromDoc(t){if(!t||!t.path)return null;return{...t,envInts:t.env||n
 function verseToDoc(v){return{surah:v.surah||'',ayah:v.ayah??null,juz:v.juz||null,extMarks:v.extMarks||null,title:v.title||'',text:v.text||'',created:v.created||Date.now(),updated:Date.now(),
   updatedBy:me?{uid:me.uid,name:me.displayName||me.email,email:me.email}:null,tracks:{word:trackToDoc(v.tracks.word),recite:trackToDoc(v.tracks.recite)}};}
 function verseFromDoc(id,d){return{id,surah:d.surah,ayah:d.ayah??null,juz:d.juz||null,extMarks:d.extMarks||null,title:d.title,text:d.text||'',created:d.created||0,tracks:{word:trackFromDoc(d.tracks&&d.tracks.word),recite:trackFromDoc(d.tracks&&d.tracks.recite)}};}
-async function trackUrl(t){if(!t)throw 0;if(t.url)return t.url;if(!urlCache[t.path])urlCache[t.path]=await FB.getDownloadURL(FB.ref(FB.st,t.path));return urlCache[t.path];}
+async function trackUrl(t){if(!t)throw 0;if(t.url)return t.url;if(!urlCache[t.path]){urlCache[t.path]=await FB.getDownloadURL(FB.ref(FB.st,t.path));saveUrls();}return urlCache[t.path];}
 async function putVerse(v){if(STUDENT||!FB)return;try{await FB.setDoc(vdoc(v.id),verseToDoc(v));}catch(e){toast("Couldn't save online: "+(e.code||'error'));throw e;}}
 async function delVerse(id){const v=verses.find(x=>x.id===id);await FB.deleteDoc(vdoc(id));
   if(v){for(const k of ['word','recite']){if(v.tracks[k])try{await FB.deleteObject(FB.ref(FB.st,v.tracks[k].path))}catch(e){}
@@ -1556,6 +1564,40 @@ onTap($('#kNext'),()=>{if(kIdx<kVerses(kName).length-1){stop();kIdx++;renderKid(
 onTap($('#kBack'),()=>{stop();showHome();});
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&playing&&!wake&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{});});
+/* ---------- download for offline + install as an app ---------- */
+const AUDIO_CACHE='tikrar-audio';let installEvt=null,dlBusy=false;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;});
+window.addEventListener('appinstalled',()=>{installEvt=null;toast('Tikrar is on your home screen');});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+const dlBtn=$('#dlBtn');dlBtn.hidden=!('caches' in window);
+function dlLabel(){let d=false;try{d=localStorage.getItem('tikrar-offline')==='1'}catch(e){}dlBtn.textContent=d?'Downloaded ✓':'Download';}
+dlLabel();
+function allAudioJobs(){const jobs=[];
+  for(const v of verses){for(const k of ['word','recite']){const t=v.tracks&&v.tracks[k];if(t)jobs.push(()=>trackUrl(t));}
+    if(extAvail(v)){const t=extTrack(v,'hm');if(t)jobs.push(()=>Promise.resolve(t.url));}}
+  for(const key of ['istiadha','basmala']){const t=OP[key]&&OP[key].tracks.recite;if(t)jobs.push(()=>trackUrl(t));}
+  return jobs;}
+async function saveOne(cache,url){if(await cache.match(url))return;
+  let r;try{r=await fetch(url,{mode:'cors',credentials:'omit'});}catch(e){r=await fetch(url,{mode:'no-cors',credentials:'omit'});}
+  if(!r.ok&&r.type!=='opaque')throw new Error('http '+r.status);await cache.put(url,r);}
+async function downloadAll(){if(dlBusy)return;
+  if(!dataOk||!verses.length){toast('Open Tikrar with internet first, then tap Download.');return;}
+  if(!navigator.onLine){toast('Connect to the internet to download.');return;}
+  dlBusy=true;dlBtn.disabled=true;let done=0,failed=0;const jobs=allAudioJobs(),total=jobs.length;
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(e){}
+  const cache=await caches.open(AUDIO_CACHE);
+  const step=()=>{dlBtn.textContent='Downloading '+done+' / '+total;};step();
+  let i=0;async function worker(){while(i<jobs.length){const job=jobs[i++];try{await saveOne(cache,await job());}catch(e){failed++;}done++;step();}}
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  dlBusy=false;dlBtn.disabled=false;
+  if(failed){dlLabel();toast(failed+(failed===1?' recording':' recordings')+" didn't download. Tap Download again to retry.");return;}
+  try{localStorage.setItem('tikrar-offline','1')}catch(e){}dlLabel();
+  if(installEvt){dlBtn.textContent='Install app';toast('Saved. Tap Install app to put Tikrar on your home screen.');}
+  else if(window.matchMedia('(display-mode: standalone)').matches)toast('Saved. Tikrar now works with no internet.');
+  else if(/iphone|ipad/i.test(navigator.userAgent))toast('Saved. To add the app: tap Share, then "Add to Home Screen".');
+  else toast('Saved. To add the app: open the Chrome menu ⋮, then "Add to Home screen".');}
+onTap(dlBtn,async()=>{if(installEvt&&dlBtn.textContent==='Install app'){const e=installEvt;installEvt=null;try{await e.prompt();}catch(err){}dlLabel();return;}downloadAll();});
+
 load();
 })();
 </script>
