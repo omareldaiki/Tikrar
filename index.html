@@ -486,7 +486,7 @@ details.panel[open]>summary::after{content:"▴"}
       <div class="panel">
         <span class="label">Reciters</span>
         <p class="note" style="margin:0">Students hear your recordings first. Where you haven't recorded an ayah yet, Al-Husary plays instead, and students can choose Al-Husary for everything.</p>
-        <div class="field"><label class="label" for="ownName">Your name as a reciter</label><input type="text" id="ownName" autocomplete="off" placeholder="e.g. Omar"></div>
+        <div class="field"><label class="label" for="ownName">Your name as a reciter</label><input type="text" id="ownName" autocomplete="off" placeholder="e.g. Teacher"></div>
         <button class="btn" id="ownNameSave" type="button">Save name</button>
         <div class="reclist" id="recList2"></div>
       </div>
@@ -623,7 +623,7 @@ const EXT={hm:{name:"Al-Husary · Mu'allim",short:'Al-Husary',folder:'Husary_Mua
 const AYAH_COUNTS=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 function pad3(x){return String(x).padStart(3,'0');}
 function extUrl(key,n,a){return 'https://everyayah.com/data/'+EXT[key].folder+'/'+pad3(n)+pad3(a)+'.mp3';}
-function ownName(){return (settings&&settings.ownName)||'Omar';}
+function ownName(){return (settings&&settings.ownName)||'Teacher';}
 function tname(k){return k==='hm'?'Al-Husary':TRACKS[k].toLowerCase();}
 const EXAMPLE={id:'example',title:'Al-Fatiha 1 · example',surah:'Al-Fatiha',ayah:1,text:'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',tracks:{word:null,recite:null},example:true,created:0};
 const NO_AUDIO_TXT='No recording yet. Tap Record, or choose an audio file you already have.';
